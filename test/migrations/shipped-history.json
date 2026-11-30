@@ -1,8 +1,8 @@
 {
   "repository": "getumbrel/umbrel-apps",
   "path": "openclaw",
-  "auditedThrough": "27dcae5f90d6948fc0949b33653efbc847d58897",
-  "commitCount": 51,
+  "auditedThrough": "8d684ca4918493bc8d8f7f2868e84ecead050c0b",
+  "commitCount": 52,
   "releases": [
     {
       "appVersion": "2026.2.1",
@@ -303,6 +303,13 @@
       "commit": "27dcae5f90d6948fc0949b33653efbc847d58897",
       "mergedAt": "2026-11-25T01:40:10Z",
       "upstreamVersion": "2026.11.7"
+    },
+    {
+      "appVersion": "2026.11.10",
+      "image": "ghcr.io/getumbrel/openclaw-umbrel:2026.11.10@sha256:3decf086c8903fc08ac244db9821ace9d1293a7f68b88a08cee52404be1b1103",
+      "commit": "8d684ca4918493bc8d8f7f2868e84ecead050c0b",
+      "mergedAt": "2026-11-25T14:20:06Z",
+      "upstreamVersion": "2026.11.10"
     }
   ]
 }
