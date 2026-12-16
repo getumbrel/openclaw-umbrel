@@ -62,6 +62,10 @@ async function connect(buildId, { device = false, token, requestOrigin = origin,
           assert.equal(frame.ok, true, JSON.stringify(frame.error));
           assert.equal(frame.payload.type, "hello-ok");
           assert.ok(frame.payload.auth.scopes.includes("operator.admin"));
+          assert.ok(!frame.payload.auth.deviceTokens?.length, "No additional handoff credentials");
+          if (!device) {
+            assert.ok(frame.payload.auth.deviceToken === undefined, "Device-less sign-in must not issue a credential");
+          }
           hello = frame.payload;
           ws.send(JSON.stringify({ type: "req", id: "health", method: "health", params: {} }));
         } else if (frame.id === "health") {
@@ -82,6 +86,29 @@ async function connect(buildId, { device = false, token, requestOrigin = origin,
       } catch (error) { finish(error); }
     });
   });
+}
+
+// The Control UI now presents a personal device credential for protected
+// resources. Exercise its actual transport without recording the secret.
+async function checkBrowserCredential(token) {
+  const icon = `${origin}/__openclaw__/plugin-icon/browser`;
+  const headers = { "x-openclaw-gateway-authorization": `Bearer ${token}` };
+  async function readIcon(requestHeaders, status) {
+    const response = await fetch(icon, { headers: requestHeaders, redirect: "manual" });
+    await response.body?.cancel();
+    assert.equal(response.status, status);
+    return response.headers;
+  }
+
+  await readIcon({}, 403);
+  const accepted = await readIcon(headers, 200);
+  assert.match(accepted.get("content-type"), /^image\//);
+  assert.equal(accepted.get("x-openclaw-gateway-authorization-accepted"), "v1");
+  const rejected = await readIcon({ "x-openclaw-gateway-authorization": `Bearer ${token}x` }, 401);
+  assert.equal(rejected.get("x-openclaw-gateway-authorization-rejected"), "v1");
+  await readIcon({ ...headers, "x-openclaw-scopes": "operator.sessions.read" }, 403);
+  await readIcon({ ...headers, origin: "https://evil.example" }, 403);
+  console.log("PASS: protected UI reads require a valid device credential and respect proxy scope and origin limits");
 }
 
 async function main() {
@@ -105,9 +132,16 @@ async function main() {
   console.log("PASS: stale browser credentials and spoofed identity headers do not override proxy identity");
 
   const paired = await connect(buildId, { device: true });
-  assert.equal(paired.auth.deviceToken, undefined, "Trusted-proxy sessions must not mint a bypass credential");
-  await connect(buildId, { device: true });
-  console.log("PASS: signed browser device enrolls and reconnects without manual pairing");
+  assert.equal(paired.auth.method, "trusted-proxy");
+  assert.ok(paired.features.capabilities.includes("gateway-http-authorization-v1"));
+  const token = paired.auth.deviceToken;
+  assert.ok(typeof token === "string" && token.length > 0, "Expected a personal device credential");
+  await checkBrowserCredential(token);
+  const resumed = await connect(buildId, { device: true, token });
+  assert.equal(resumed.auth.method, "device-token");
+  const signedIn = await connect(buildId, { device: true });
+  assert.equal(signedIn.auth.method, "trusted-proxy");
+  console.log("PASS: signed browser device reconnects with its credential or a fresh proxy sign-in");
 
   if (origin.startsWith("http:")) {
     await connect(buildId, { requestOrigin: origin.replace(/^http:/, "https:"), headers: { "x-forwarded-proto": "https" } });

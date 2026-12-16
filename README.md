@@ -35,11 +35,17 @@ terminating TLS.
 
 On upgrade, the wrapper removes the retired device-auth flags and shared Gateway
 token, enables trusted-proxy browser authentication, and provisions a persistent
-password for direct internal CLI/RPC clients. Browser device enrollment grants
-ordinary UI scopes; admin access is granted to the verified Umbrel identity on
-each connection. Gateway proxy requests from loopback are rejected because they
-cannot provide a non-loopback proxy peer; internal clients should use OpenClaw's
-CLI or the internal Gateway port with its password.
+password for direct internal CLI/RPC clients. Device auto-approval grants ordinary
+UI scopes. The verified Umbrel owner receives admin access at sign-in. OpenClaw
+issues a personal credential bound to that profile and paired browser. Signed
+reconnects can reuse it. For protected HTTP resources, the Control UI sends it
+in `X-OpenClaw-Gateway-Authorization`. The wrapper forwards this header and the
+Gateway's acceptance or rejection headers while stripping ordinary `Authorization`.
+Keep the Gateway on loopback and the wrapper behind Umbrel authentication.
+
+The wrapper rejects proxy requests from loopback because they cannot provide a
+non-loopback proxy peer. Internal clients should use OpenClaw's CLI or the
+internal Gateway port with its password.
 
 ## Tests
 
@@ -50,8 +56,9 @@ testing inside the wrapper image, where `/app/openclaw-context` is available.
 For integration checks, start a disposable configured wrapper using the current
 source, then run `OPENCLAW_TEST_URL=http://127.0.0.1:<port> npm run test:integration`.
 These checks enroll a test browser device and verify dashboard/bootstrap access,
-device-less and signed-device handshakes, admin RPC access, stale credentials,
-and cross-origin request rejection. They do not call an AI provider.
+device-less and signed-device handshakes, protected HTTP resources, signed
+reconnects, admin RPC access, stale credentials and cross-origin request rejection.
+They do not call an AI provider.
 
 ### Migration compatibility lab
 
